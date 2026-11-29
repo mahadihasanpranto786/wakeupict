@@ -1542,6 +1542,20 @@
             confirmBtn.innerHTML = '<i class="fa fa-spinner fa-spin mr-1"></i> জমা হচ্ছে...';
         }
 
+        // Harvest all MCQ selections from draftSelections so pending saves are never lost on submit
+        try {
+            Object.keys(draftSelections).forEach(function(qId) {
+                var optVal = draftSelections[qId];
+                if (optVal !== undefined && optVal !== null && optVal !== '') {
+                    var hiddenOpt = document.createElement('input');
+                    hiddenOpt.type = 'hidden';
+                    hiddenOpt.name = 'answers[' + qId + ']';
+                    hiddenOpt.value = optVal;
+                    form.appendChild(hiddenOpt);
+                }
+            });
+        } catch (e) {}
+
         // Harvest all text answers from page
         try {
             var textInputs = document.querySelectorAll('input[id^="text-ans-"], textarea[id^="text-ans-"], input[id^="single-text-ans-"], textarea[id^="single-text-ans-"]');
@@ -1572,11 +1586,22 @@
             console.warn('Harvest error:', e);
         }
 
-        if (typeof HTMLFormElement !== 'undefined' && HTMLFormElement.prototype.submit) {
-            HTMLFormElement.prototype.submit.call(form);
-        } else {
-            form.submit();
+        var submitTriggered = false;
+        function doFormSubmit() {
+            if (submitTriggered) return;
+            submitTriggered = true;
+            if (typeof HTMLFormElement !== 'undefined' && HTMLFormElement.prototype.submit) {
+                HTMLFormElement.prototype.submit.call(form);
+            } else {
+                form.submit();
+            }
         }
+
+        // Wait for any in-flight saveQueue requests (max 1500ms) before submitting
+        Promise.race([
+            saveQueue,
+            new Promise(function(resolve) { setTimeout(resolve, 1500); })
+        ]).then(doFormSubmit).catch(doFormSubmit);
     }
 
     // =========================================================================
