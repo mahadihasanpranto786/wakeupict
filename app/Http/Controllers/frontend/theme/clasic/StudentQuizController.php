@@ -1643,6 +1643,10 @@ class StudentQuizController extends Controller
 
         $totalMarksObtained = 0.0;
         $totalNegativeDeducted = 0.0;
+        $attemptTotalMarks = $attempt->total_marks > 0 ? (float)$attempt->total_marks : (float)($quiz ? $quiz->total_marks : 0);
+        $fallbackMarkPerQuestion = ($attemptTotalMarks > 0 && $questions->count() > 0)
+            ? round($attemptTotalMarks / $questions->count(), 2)
+            : 1.0;
 
         // Determine whether negative marking is active for this assessment
         $isNegActive = false;
@@ -1687,7 +1691,7 @@ class StudentQuizController extends Controller
             $qType = $question->question_type;
 
             // 1. MCQ Single / Multiple Select / Objective
-            if ($qType === 'mcq_single' || $qType === 'mcq' || $qType === 'mcq_multi' || ($qType === 'true_false' && count($correctOptionIds) > 0)) {
+            if (in_array($qType, ['mcq_single', 'mcq', 'mcq_multi', 'multiple_choice']) || ($qType === 'true_false' && count($correctOptionIds) > 0)) {
                 if (empty($studentOptionIds)) {
                     $answer->is_correct = null;
                     $answer->marks_obtained = 0.0;
@@ -1706,7 +1710,7 @@ class StudentQuizController extends Controller
                 }
 
                 if ($isCorrect) {
-                    $marks = (float)$question->marks;
+                    $marks = (float)$question->marks > 0 ? (float)$question->marks : $fallbackMarkPerQuestion;
                     $totalMarksObtained += $marks;
                 } else {
                     $negMark = 0.0;

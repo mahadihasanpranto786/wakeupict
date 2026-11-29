@@ -1891,15 +1891,23 @@
                                 </div>
                             ` : ''}
                             <div class="row">
-                                <div class="col-md-4 mb-2">
+                                <div class="col-md-3 mb-2">
                                     <label class="font-weight-bold text-xs">পূর্ণমান:</label>
                                     <input type="number" step="0.25" name="marks" value="${q.marks}" class="form-control form-control-sm" required>
                                 </div>
-                                <div class="col-md-4 mb-2">
+                                <div class="col-md-3 mb-2">
+                                    <label class="font-weight-bold text-xs">কঠিন্যতা: <span class="text-danger">*</span></label>
+                                    <select name="difficulty" class="form-control form-control-sm" required>
+                                        <option value="easy" ${q.difficulty === 'easy' ? 'selected' : ''}>সহজ (Easy)</option>
+                                        <option value="medium" ${(!q.difficulty || q.difficulty === 'medium') ? 'selected' : ''}>মাঝারি (Medium)</option>
+                                        <option value="hard" ${q.difficulty === 'hard' ? 'selected' : ''}>কঠিন (Hard)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3 mb-2">
                                     <label class="font-weight-bold text-xs">ক্যাটাগরি:</label>
                                     <input type="text" name="category" value="${q.category || ''}" class="form-control form-control-sm">
                                 </div>
-                                <div class="col-md-4 mb-2">
+                                <div class="col-md-3 mb-2">
                                     <label class="font-weight-bold text-xs">অধ্যায়:</label>
                                     <input type="text" name="chapter" value="${q.chapter || ''}" class="form-control form-control-sm">
                                 </div>
