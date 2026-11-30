@@ -1138,4 +1138,117 @@ class QuestionBookAndPaperBuilderTest extends TestCase
         $qSame2->options()->delete();
         $qSame2->delete();
     }
+
+    /**
+     * Test 16: Duplicate questions (same ID or same text) are strictly blocked in Paper Builder and Question Book assign
+     */
+    public function test_duplicate_questions_are_strictly_blocked_in_paper_builder_and_quiz_assign()
+    {
+        $paper = LmsQuestionPaper::create([
+            'paper_code'       => 'QP-TEST-NODUP',
+            'title'            => 'No Duplicate Test Paper',
+            'course_id'        => $this->course->id,
+            'exam_name'        => 'Class Test',
+            'subject_name'     => 'ICT',
+            'subject_code'     => '154',
+            'academic_year'    => '2026',
+            'duration_minutes' => 20,
+            'total_marks'      => 1.0,
+            'pass_marks'       => 1.0,
+            'status'           => 'draft',
+            'paper_set'        => 'Set A',
+        ]);
+
+        $section = LmsQuestionPaperSection::create([
+            'paper_id'     => $paper->id,
+            'title'        => 'Section A',
+            'section_code' => 'A',
+            'order_index'  => 1,
+        ]);
+
+        // 1. Add sampleQuestion once -> succeeds
+        $this->actingAs($this->adminUser)
+            ->postJson(route('admin.question-papers.add-item', $paper->id), [
+                'question_id' => $this->sampleQuestion->id,
+                'section_id'  => $section->id,
+            ])
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
+
+        // 2. Try adding same question_id even with allow_duplicate=1 -> strictly blocked (422)
+        $this->actingAs($this->adminUser)
+            ->postJson(route('admin.question-papers.add-item', $paper->id), [
+                'question_id'     => $this->sampleQuestion->id,
+                'section_id'      => $section->id,
+                'allow_duplicate' => 1,
+            ])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+
+        // 3. Try adding a different question_id with identical question_text -> strictly blocked (422)
+        $cloneSameText = LmsQuestion::create([
+            'question_text' => $this->sampleQuestion->question_text,
+            'question_type' => 'mcq_single',
+            'marks'         => 1.0,
+            'is_active'     => true,
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->postJson(route('admin.question-papers.add-item', $paper->id), [
+                'question_id' => $cloneSameText->id,
+                'section_id'  => $section->id,
+            ])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+
+        $this->assertEquals(1, $paper->items()->count());
+
+        // 4. QuestionBookController::assignToQuiz also blocks duplicates
+        $quiz = LmsQuiz::create([
+            'course_id'        => $this->course->id,
+            'title'            => 'No Duplicate Assign Quiz',
+            'quiz_type'        => 'exam',
+            'duration_minutes' => 20,
+            'total_marks'      => 0,
+            'pass_marks'       => 1,
+            'is_published'     => true,
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->postJson(route('admin.question-book.assign-to-quiz'), [
+                'question_id' => $this->sampleQuestion->id,
+                'quiz_id'     => $quiz->id,
+            ])
+            ->assertStatus(200)
+            ->assertJson(['success' => true]);
+
+        $this->actingAs($this->adminUser)
+            ->postJson(route('admin.question-book.assign-to-quiz'), [
+                'question_id' => $this->sampleQuestion->id,
+                'quiz_id'     => $quiz->id,
+            ])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+
+        $this->actingAs($this->adminUser)
+            ->postJson(route('admin.question-book.assign-to-quiz'), [
+                'question_id' => $cloneSameText->id,
+                'quiz_id'     => $quiz->id,
+            ])
+            ->assertStatus(422)
+            ->assertJson(['success' => false]);
+
+        $this->assertEquals(1, $quiz->questions()->count());
+
+        // Cleanup
+        foreach ($quiz->questions as $qq) {
+            $qq->options()->delete();
+            $qq->delete();
+        }
+        $quiz->delete();
+        $paper->items()->delete();
+        $paper->sections()->delete();
+        $paper->delete();
+        $cloneSameText->delete();
+    }
 }

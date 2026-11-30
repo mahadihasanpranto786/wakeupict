@@ -452,14 +452,29 @@ class QuestionPaperBuilderController extends Controller
             $section = $paper->sections()->first();
         }
 
-        // Check duplicate
-        $existing = LmsQuestionPaperItem::where('paper_id', $paper->id)->where('question_id', $questionId)->first();
-        $allowDuplicate = filter_var($request->input('allow_duplicate'), FILTER_VALIDATE_BOOLEAN);
-        if ($existing && !$allowDuplicate) {
+        // Strictly block duplicate questions (by ID or normalized question text hash)
+        $existingById = LmsQuestionPaperItem::where('paper_id', $paper->id)
+            ->where('question_id', $questionId)
+            ->exists();
+
+        $targetHash = $question->question_hash ?: LmsQuestion::hashText($question->question_text);
+        $existingByHash = false;
+        if (!$existingById && $targetHash) {
+            foreach ($paper->items()->with('masterQuestion')->get() as $pi) {
+                $itemHash = ($pi->masterQuestion && $pi->masterQuestion->question_hash)
+                    ? $pi->masterQuestion->question_hash
+                    : LmsQuestion::hashText($pi->getQuestionText());
+                if ($itemHash && $itemHash === $targetHash) {
+                    $existingByHash = true;
+                    break;
+                }
+            }
+        }
+
+        if ($existingById || $existingByHash) {
             return response()->json([
                 'success' => false,
-                'is_duplicate' => true,
-                'message' => 'এই প্রশ্নটি ইতিমধ্যে এই প্রশ্নপত্রে যুক্ত আছে। আপনি কি পুনরায় যুক্ত করতে চান?'
+                'message' => 'এই প্রশ্নটি ইতিমধ্যে এই প্রশ্নপত্রে যুক্ত আছে। একই প্রশ্ন একাধিকবার যুক্ত করা যাবে না।'
             ], 422);
         }
 
@@ -698,9 +713,11 @@ class QuestionPaperBuilderController extends Controller
 
             $existingPaperHashes = [];
             foreach ($paper->items()->with('masterQuestion')->get() as $pi) {
-                if ($pi->masterQuestion) {
-                    $h = $pi->masterQuestion->question_hash ?: \App\model\LmsQuestion::hashText($pi->getQuestionText());
-                    if ($h) $existingPaperHashes[$h] = true;
+                $h = ($pi->masterQuestion && $pi->masterQuestion->question_hash)
+                    ? $pi->masterQuestion->question_hash
+                    : \App\model\LmsQuestion::hashText($pi->getQuestionText());
+                if ($h) {
+                    $existingPaperHashes[$h] = true;
                 }
             }
 

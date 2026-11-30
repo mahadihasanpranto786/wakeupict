@@ -926,6 +926,32 @@ class QuestionBookController extends Controller
         $q = LmsQuestion::with('options')->findOrFail($request->question_id);
         $quiz = LmsQuiz::findOrFail($request->quiz_id);
 
+        // Strictly prevent adding the same question twice to a quiz
+        $targetHash = $q->question_hash ?: LmsQuestion::hashText($q->question_text);
+        $duplicateExists = LmsQuestion::where('quiz_id', $quiz->id)
+            ->where(function ($query) use ($q, $targetHash) {
+                $query->where('parent_question_id', $q->id);
+                if ($targetHash) {
+                    $query->orWhere('question_hash', $targetHash);
+                }
+            })
+            ->exists();
+
+        if (!$duplicateExists && $targetHash) {
+            $duplicateExists = LmsQuestion::where('quiz_id', $quiz->id)
+                ->get(['id', 'question_text'])
+                ->contains(function ($existingQ) use ($targetHash) {
+                    return LmsQuestion::hashText($existingQ->question_text) === $targetHash;
+                });
+        }
+
+        if ($duplicateExists) {
+            return response()->json([
+                'success' => false,
+                'message' => 'এই প্রশ্নটি ইতিমধ্যে এই কুইজে যুক্ত আছে। একই প্রশ্ন একাধিকবার যুক্ত করা যাবে না।',
+            ], 422);
+        }
+
         $order = LmsQuestion::where('quiz_id', $quiz->id)->max('order_index') ?: 0;
         $order++;
 

@@ -1122,8 +1122,7 @@
                 },
                 body: JSON.stringify({
                     question_id: questionId,
-                    section_id: sectionId,
-                    allow_duplicate: allowDuplicate ? 1 : 0
+                    section_id: sectionId
                 })
             })
             .then(function(r) { return r.json(); })
@@ -1157,10 +1156,6 @@
                         updateLiveStats(res.total_questions, res.total_marks);
 
                         showToast(res.message, 'success');
-                    }
-                } else if (res.is_duplicate) {
-                    if (confirm(res.message)) {
-                        addQuestionToSection(questionId, sectionId, true, targetCard);
                     }
                 } else {
                     showToast(res.message || 'ত্রুটি ঘটেছে', 'danger');
