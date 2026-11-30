@@ -561,12 +561,34 @@ class StudentQuizController extends Controller
             ]);
         }
 
-        // Load questions: prefer frozen attempt snapshot, self-heal if empty
+        // Load questions: prefer frozen attempt snapshot, self-heal if empty or missing paper items
+        $linkedPaper = $quiz->quiz_type !== 'practice' ? $quiz->resolveLinkedPaper() : null;
         if ((empty($attempt->questions_snapshot) || !is_array($attempt->questions_snapshot)) && $quiz->quiz_type !== 'practice') {
             $rebuiltSnapshot = $this->buildExamSnapshot($quiz, $attempt->question_set ?: $quiz->question_set);
             if (!empty($rebuiltSnapshot)) {
                 $attempt->questions_snapshot = $rebuiltSnapshot;
                 $attempt->save();
+            }
+        } elseif ($linkedPaper && is_array($attempt->questions_snapshot)) {
+            $paperItemCount = $linkedPaper->items()->count();
+            if ($paperItemCount > 0 && count($attempt->questions_snapshot) < $paperItemCount) {
+                $fullSnapshot = $this->buildExamSnapshot($quiz, $attempt->question_set ?: $quiz->question_set);
+                if (!empty($fullSnapshot)) {
+                    if ($attempt->answers()->count() === 0) {
+                        $attempt->questions_snapshot = $fullSnapshot;
+                    } else {
+                        $existing = $attempt->questions_snapshot;
+                        $existingPaperItemIds = collect($existing)->pluck('paper_item_id')->filter()->flip()->toArray();
+                        foreach ($fullSnapshot as $snapItem) {
+                            $pid = isset($snapItem['paper_item_id']) ? $snapItem['paper_item_id'] : null;
+                            if ($pid && !isset($existingPaperItemIds[$pid])) {
+                                $existing[] = $snapItem;
+                            }
+                        }
+                        $attempt->questions_snapshot = $existing;
+                    }
+                    $attempt->save();
+                }
             }
         }
 
@@ -590,19 +612,23 @@ class StudentQuizController extends Controller
             }
         }
 
-        // Guarantee no duplicate question appears in exam interface
-        $seenExamHashes = [];
-        $questions = $questions->filter(function($q) use (&$seenExamHashes) {
-            $text = isset($q->question_text) ? $q->question_text : '';
-            $h = !empty($q->question_hash) ? $q->question_hash : \App\model\LmsQuestion::hashText($text);
-            if ($h && isset($seenExamHashes[$h])) {
-                return false;
-            }
-            if ($h) {
-                $seenExamHashes[$h] = true;
-            }
-            return true;
-        })->values();
+        // Guarantee no duplicate question appears in non-paper exams; paper-linked exams preserve all paper items
+        if (!$linkedPaper) {
+            $seenExamHashes = [];
+            $questions = $questions->filter(function($q) use (&$seenExamHashes) {
+                $text = isset($q->question_text) ? $q->question_text : '';
+                $h = !empty($q->question_hash) ? $q->question_hash : \App\model\LmsQuestion::hashText($text);
+                if ($h && isset($seenExamHashes[$h])) {
+                    return false;
+                }
+                if ($h) {
+                    $seenExamHashes[$h] = true;
+                }
+                return true;
+            })->values();
+        } else {
+            $questions = $questions->values();
+        }
 
         // Load existing answers for this attempt
         $existingAnswers = LmsQuizAnswer::where('attempt_id', $attempt->id)
@@ -1359,8 +1385,9 @@ class StudentQuizController extends Controller
     {
         $snapshot = [];
 
-        if ($quiz->paper_id && $quiz->paper && $quiz->paper->items()->exists()) {
-            $paperItems = $quiz->paper->items()
+        $linkedPaper = $quiz->resolveLinkedPaper();
+        if ($linkedPaper && $linkedPaper->items()->exists()) {
+            $paperItems = $linkedPaper->items()
                 ->with(['masterQuestion.options', 'section'])
                 ->orderBy('order_index', 'asc')
                 ->get();
@@ -1369,7 +1396,6 @@ class StudentQuizController extends Controller
                 $paperItems = $paperItems->shuffle()->values();
             }
 
-            $seenAttemptHashes = [];
             foreach ($paperItems as $it) {
                 $q = $it->masterQuestion;
                 $snap = $it->snapshot;
@@ -1379,16 +1405,8 @@ class StudentQuizController extends Controller
                 }
 
                 $qText = ($qText && $qText !== 'N/A') ? $qText : ($q ? $q->question_text : 'N/A');
-                $h = ($q && $q->question_hash) ? $q->question_hash : \App\model\LmsQuestion::hashText($qText);
-                if ($h && isset($seenAttemptHashes[$h])) {
-                    continue;
-                }
-                if ($h) {
-                    $seenAttemptHashes[$h] = true;
-                }
-
                 $type = $it->getQuestionType() ?: ($q ? $q->question_type : 'mcq_single');
-                $isMcqFormat = in_array($type, ['mcq', 'mcq_single', 'mcq_multi', 'multiple_choice']);
+                $isMcqFormat = in_array($type, ['mcq', 'mcq_single', 'mcq_multi', 'multiple_choice', 'true_false']);
 
                 $rawOptions = ($q && $q->options && $q->options->count() > 0) ? $q->options : collect($it->getQuestionOptions())->map(function ($o) {
                     return (object)[

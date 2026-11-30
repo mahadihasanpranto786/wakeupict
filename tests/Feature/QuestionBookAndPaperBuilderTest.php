@@ -1040,4 +1040,102 @@ class QuestionBookAndPaperBuilderTest extends TestCase
         $paper->sections()->delete();
         $paper->delete();
     }
+
+    /**
+     * Test 15: Paper-linked live exam attempt preserves all paper items without dropping similar/duplicate-hash items
+     */
+    public function test_paper_linked_exam_attempt_preserves_all_paper_items_in_take_quiz()
+    {
+        $paper = LmsQuestionPaper::create([
+            'paper_code'       => 'QP-TEST-TAKE30',
+            'title'            => 'Full Paper Attempt Count Test',
+            'course_id'        => $this->course->id,
+            'exam_name'        => 'Class Test',
+            'subject_name'     => 'ICT',
+            'subject_code'     => '154',
+            'academic_year'    => '2026',
+            'duration_minutes' => 20,
+            'total_marks'      => 3.0,
+            'pass_marks'       => 1.0,
+            'status'           => 'draft',
+            'paper_set'        => 'Set A',
+        ]);
+
+        $section = LmsQuestionPaperSection::create([
+            'paper_id'     => $paper->id,
+            'title'        => 'Section A',
+            'section_code' => 'A',
+            'order_index'  => 1,
+        ]);
+
+        $qSame1 = LmsQuestion::create([
+            'question_text' => 'নিচের কোনটি সঠিক?',
+            'question_type' => 'mcq_single',
+            'marks'         => 1.0,
+            'is_active'     => true,
+        ]);
+        LmsQuestionOption::create(['question_id' => $qSame1->id, 'option_text' => 'A1', 'is_correct' => true, 'order_index' => 1]);
+        LmsQuestionOption::create(['question_id' => $qSame1->id, 'option_text' => 'B1', 'is_correct' => false, 'order_index' => 2]);
+
+        $qSame2 = LmsQuestion::create([
+            'question_text' => 'নিচের কোনটি সঠিক?',
+            'question_type' => 'mcq_single',
+            'marks'         => 1.0,
+            'is_active'     => true,
+        ]);
+        LmsQuestionOption::create(['question_id' => $qSame2->id, 'option_text' => 'A2', 'is_correct' => true, 'order_index' => 1]);
+        LmsQuestionOption::create(['question_id' => $qSame2->id, 'option_text' => 'B2', 'is_correct' => false, 'order_index' => 2]);
+
+        foreach ([$this->sampleQuestion, $qSame1, $qSame2] as $idx => $qObj) {
+            $item = LmsQuestionPaperItem::create([
+                'paper_id'    => $paper->id,
+                'section_id'  => $section->id,
+                'question_id' => $qObj->id,
+                'order_index' => $idx + 1,
+                'marks'       => 1.0,
+            ]);
+            $item->freezeSnapshot();
+        }
+
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.question-papers.publish-online', $paper->id))
+            ->assertSessionHas('success');
+
+        $paper->refresh();
+        $quiz = $paper->linkedQuiz;
+
+        // Student starts the exam -> takeQuiz must show all 3 questions, not 2
+        $startRes = $this->actingAs($this->student, 'student')
+            ->post(route('student.quiz.start', $quiz->id));
+        $startRes->assertRedirect();
+
+        $attempt = \App\model\LmsQuizAttempt::where('quiz_id', $quiz->id)
+            ->where('student_account_id', $this->student->id)
+            ->latest('id')
+            ->first();
+
+        $this->assertNotNull($attempt);
+        $this->assertCount(3, $attempt->questions_snapshot);
+
+        $takeRes = $this->actingAs($this->student, 'student')
+            ->get(route('student.quiz.take', $attempt->id));
+        $takeRes->assertStatus(200);
+        $this->assertCount(3, $takeRes->viewData('questions'));
+
+        // Cleanup
+        $attempt->answers()->delete();
+        $attempt->delete();
+        foreach ($quiz->questions as $qq) {
+            $qq->options()->delete();
+            $qq->delete();
+        }
+        $quiz->delete();
+        $paper->items()->delete();
+        $paper->sections()->delete();
+        $paper->delete();
+        $qSame1->options()->delete();
+        $qSame1->delete();
+        $qSame2->options()->delete();
+        $qSame2->delete();
+    }
 }
