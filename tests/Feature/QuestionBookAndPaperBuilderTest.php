@@ -811,4 +811,233 @@ class QuestionBookAndPaperBuilderTest extends TestCase
         $quizQuestion->delete();
         $quiz->delete();
     }
+
+    /**
+     * Test 13: Three-way synchronization between Paper Builder, Admin Quizzes, and Student Lobby
+     */
+    public function test_three_way_sync_between_paper_builder_admin_quizzes_and_student_lobby()
+    {
+        $paper = LmsQuestionPaper::create([
+            'paper_code'       => 'QP-TEST-3WAY',
+            'title'            => 'Initial Paper Title',
+            'course_id'        => $this->course->id,
+            'exam_name'        => 'Class Test',
+            'subject_name'     => 'ICT',
+            'subject_code'     => '154',
+            'academic_year'    => '2026',
+            'duration_minutes' => 20,
+            'total_marks'      => 2.0,
+            'pass_marks'       => 1.0,
+            'status'           => 'draft',
+            'paper_set'        => 'Set A',
+        ]);
+
+        $section = LmsQuestionPaperSection::create([
+            'paper_id'     => $paper->id,
+            'title'        => 'Section A',
+            'section_code' => 'A',
+            'order_index'  => 1,
+        ]);
+
+        $q2 = LmsQuestion::create([
+            'question_text' => 'Second sync test question',
+            'question_type' => 'mcq_single',
+            'marks'         => 1.0,
+            'is_active'     => true,
+        ]);
+        LmsQuestionOption::create(['question_id' => $q2->id, 'option_text' => 'Opt 1', 'is_correct' => true, 'order_index' => 1]);
+        LmsQuestionOption::create(['question_id' => $q2->id, 'option_text' => 'Opt 2', 'is_correct' => false, 'order_index' => 2]);
+
+        $item1 = LmsQuestionPaperItem::create([
+            'paper_id'    => $paper->id,
+            'section_id'  => $section->id,
+            'question_id' => $this->sampleQuestion->id,
+            'order_index' => 1,
+            'marks'       => 1.0,
+        ]);
+        $item1->freezeSnapshot();
+
+        $item2 = LmsQuestionPaperItem::create([
+            'paper_id'    => $paper->id,
+            'section_id'  => $section->id,
+            'question_id' => $q2->id,
+            'order_index' => 2,
+            'marks'       => 1.0,
+        ]);
+        $item2->freezeSnapshot();
+
+        // Publish online to create linked quiz
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.question-papers.publish-online', $paper->id))
+            ->assertSessionHas('success');
+
+        $paper->refresh();
+        $quiz = $paper->linkedQuiz;
+        $this->assertNotNull($quiz);
+        $this->assertEquals(2, $quiz->questions()->count());
+
+        // 1. Update in Paper Builder -> syncs to Admin Quiz & Student Lobby
+        $this->actingAs($this->adminUser)
+            ->put(route('admin.question-papers.update-settings', $paper->id), [
+                'title'            => 'Updated From Paper Builder',
+                'duration_minutes' => 35,
+                'pass_marks'       => 1.5,
+                'negative_marks'   => 0.25,
+                'status'           => 'published',
+                'instructions'     => 'Paper builder instructions',
+            ])
+            ->assertSessionHas('success');
+
+        $quiz->refresh();
+        $this->assertEquals('Updated From Paper Builder', $quiz->title);
+        $this->assertEquals(35, $quiz->duration_minutes);
+        $this->assertEquals(1.5, (float)$quiz->pass_marks);
+        $this->assertEquals('Paper builder instructions', $quiz->description);
+
+        $lobbyRes = $this->actingAs($this->student, 'student')
+            ->get(route('student.quiz.lobby', $quiz->id));
+        $lobbyRes->assertStatus(200);
+        $lobbyRes->assertSee('Updated From Paper Builder');
+        $lobbyRes->assertSee('35 Mins');
+
+        // 2. Update in Admin Quizzes -> syncs back to Paper Builder & Student Lobby
+        $this->actingAs($this->adminUser)
+            ->put(route('admin.quizzes.update', $quiz->id), [
+                'course_id'        => $this->course->id,
+                'title'            => 'Updated From Admin Quiz',
+                'description'      => 'Quiz modal instructions',
+                'quiz_type'        => 'exam',
+                'duration_minutes' => 45,
+                'pass_marks'       => 2.0,
+                'negative_marks'   => 0,
+                'question_set'     => 'Set A',
+            ])
+            ->assertSessionHas('success');
+
+        $paper->refresh();
+        $this->assertEquals('Updated From Admin Quiz', $paper->title);
+        $this->assertEquals(45, $paper->duration_minutes);
+        $this->assertEquals(2.0, (float)$paper->pass_marks);
+        $this->assertEquals('Quiz modal instructions', $paper->instructions);
+
+        $lobbyRes2 = $this->actingAs($this->student, 'student')
+            ->get(route('student.quiz.lobby', $quiz->id));
+        $lobbyRes2->assertStatus(200);
+        $lobbyRes2->assertSee('Updated From Admin Quiz');
+        $lobbyRes2->assertSee('45 Mins');
+
+        // 3. Delete a question in Admin Quizzes -> removes item from Paper Builder too
+        $quizQ = $quiz->questions()->first();
+        $this->actingAs($this->adminUser)
+            ->delete(route('admin.quizzes.delete-question', [$quiz->id, $quizQ->id]))
+            ->assertSessionHas('success');
+
+        $paper->refresh();
+        $quiz->refresh();
+        $this->assertEquals(1, $paper->items()->count());
+        $this->assertEquals(1, $quiz->questions()->count());
+        $this->assertEquals(1.0, (float)$paper->total_marks);
+        $this->assertEquals(1.0, (float)$quiz->total_marks);
+
+        // Cleanup
+        foreach ($quiz->questions as $qq) {
+            $qq->options()->delete();
+            $qq->delete();
+        }
+        $quiz->delete();
+        $paper->items()->delete();
+        $paper->sections()->delete();
+        $paper->delete();
+        $q2->options()->delete();
+        $q2->delete();
+    }
+
+    /**
+     * Test 14: Snapshot fallback & lobby self-heal preserve exact question count (e.g. 30 instead of 29)
+     */
+    public function test_paper_snapshot_fallback_preserves_question_count_when_master_question_deleted()
+    {
+        $paper = LmsQuestionPaper::create([
+            'paper_code'       => 'QP-TEST-SNAP',
+            'title'            => 'Snapshot Count Test',
+            'course_id'        => $this->course->id,
+            'exam_name'        => 'Class Test',
+            'subject_name'     => 'ICT',
+            'subject_code'     => '154',
+            'academic_year'    => '2026',
+            'duration_minutes' => 20,
+            'total_marks'      => 2.0,
+            'pass_marks'       => 1.0,
+            'status'           => 'draft',
+            'paper_set'        => 'Set A',
+        ]);
+
+        $section = LmsQuestionPaperSection::create([
+            'paper_id'     => $paper->id,
+            'title'        => 'Section A',
+            'section_code' => 'A',
+            'order_index'  => 1,
+        ]);
+
+        $ephemeralQ = LmsQuestion::create([
+            'question_text' => 'Ephemeral master question that gets deleted later',
+            'question_type' => 'mcq_single',
+            'marks'         => 1.0,
+            'is_active'     => true,
+        ]);
+        LmsQuestionOption::create(['question_id' => $ephemeralQ->id, 'option_text' => 'Yes', 'is_correct' => true, 'order_index' => 1]);
+        LmsQuestionOption::create(['question_id' => $ephemeralQ->id, 'option_text' => 'No', 'is_correct' => false, 'order_index' => 2]);
+
+        $item1 = LmsQuestionPaperItem::create([
+            'paper_id'    => $paper->id,
+            'section_id'  => $section->id,
+            'question_id' => $this->sampleQuestion->id,
+            'order_index' => 1,
+            'marks'       => 1.0,
+        ]);
+        $item1->freezeSnapshot();
+
+        $item2 = LmsQuestionPaperItem::create([
+            'paper_id'    => $paper->id,
+            'section_id'  => $section->id,
+            'question_id' => $ephemeralQ->id,
+            'order_index' => 2,
+            'marks'       => 1.0,
+        ]);
+        $item2->freezeSnapshot();
+
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.question-papers.publish-online', $paper->id))
+            ->assertSessionHas('success');
+
+        $paper->refresh();
+        $quiz = $paper->linkedQuiz;
+
+        // Simulate master question deleted from Question Bank AND quiz having 1 missing question
+        $ephemeralQ->options()->delete();
+        $ephemeralQ->delete();
+        $lastQuizQ = $quiz->questions()->orderBy('id', 'desc')->first();
+        $lastQuizQ->options()->delete();
+        $lastQuizQ->delete();
+
+        $this->assertEquals(1, $quiz->questions()->count());
+
+        // Visiting Student Lobby must self-heal and restore all 2 questions from snapshot
+        $lobbyRes = $this->actingAs($this->student, 'student')
+            ->get(route('student.quiz.lobby', $quiz->id));
+        $lobbyRes->assertStatus(200);
+
+        $quiz->refresh();
+        $this->assertEquals(2, $quiz->getQuestionsCount());
+
+        // Cleanup
+        foreach ($quiz->questions as $qq) {
+            $qq->options()->delete();
+            $qq->delete();
+        }
+        $quiz->delete();
+        $paper->items()->delete();
+        $paper->sections()->delete();
+        $paper->delete();
+    }
 }

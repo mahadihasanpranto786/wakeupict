@@ -50,6 +50,17 @@ class LmsQuestionPaper extends Model
     }
 
     /**
+     * Resolve the linked LmsQuiz whether linked via linked_quiz_id or quiz.paper_id
+     */
+    public function resolveLinkedQuiz()
+    {
+        if ($this->linkedQuiz) {
+            return $this->linkedQuiz;
+        }
+        return LmsQuiz::where('paper_id', $this->id)->first();
+    }
+
+    /**
      * Generate unique paper code
      */
     public static function generatePaperCode($subjectCode = '154', $year = '2026')

@@ -251,24 +251,11 @@ class PracticeQuestionRotationService
     }
 
     /**
-     * Build consistent practice quiz title for global, category, or chapterwise drills
+     * Build consistent practice quiz title (single fixed quiz for all Question Bank practice drills)
      */
     public static function buildPracticeQuizTitle($category = null, $chapter = null)
     {
-        $cat = $category !== null ? trim((string)$category) : '';
-        $chap = $chapter !== null ? trim((string)$chapter) : '';
-
-        if ($cat !== '' && $chap !== '') {
-            $title = "Question Bank Practice: {$cat} — {$chap}";
-        } elseif ($cat !== '') {
-            $title = "Question Bank Practice: {$cat}";
-        } elseif ($chap !== '') {
-            $title = "Question Bank Practice: {$chap}";
-        } else {
-            $title = "Question Bank Unlimited Practice Drill";
-        }
-
-        return \Illuminate\Support\Str::limit($title, 250, '');
+        return 'Question Bank Unlimited Practice Drill';
     }
 
     /**

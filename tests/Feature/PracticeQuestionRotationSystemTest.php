@@ -1047,4 +1047,28 @@ class PracticeQuestionRotationSystemTest extends TestCase
             ]);
         }
     }
+
+    /**
+     * Test that starting practice exams across different categories/chapters
+     * reuses one single fixed practice quiz in lms_quizzes instead of creating new rows.
+     */
+    public function testPracticeExamsAcrossCategoriesReuseSingleFixedQuiz()
+    {
+        $service = app(PracticeQuestionRotationService::class);
+
+        // Ensure baseline single practice quiz exists
+        $firstQuiz = $service->getOrCreatePracticeQuiz('Computer Basics', 10, 5, 4, 'Chapter 1');
+        $practiceCountBefore = LmsQuiz::where('quiz_type', 'practice')->count();
+
+        // Call with a different category and chapter
+        $secondQuiz = $service->getOrCreatePracticeQuiz('Microsoft Excel', 20, 10, 8, 'Chapter 2');
+        $thirdQuiz = $service->getOrCreatePracticeQuiz(null, 15, 8, 6, null);
+
+        $practiceCountAfter = LmsQuiz::where('quiz_type', 'practice')->count();
+
+        $this->assertEquals($practiceCountBefore, $practiceCountAfter);
+        $this->assertEquals($firstQuiz->id, $secondQuiz->id);
+        $this->assertEquals($firstQuiz->id, $thirdQuiz->id);
+        $this->assertEquals('Question Bank Unlimited Practice Drill', $firstQuiz->title);
+    }
 }

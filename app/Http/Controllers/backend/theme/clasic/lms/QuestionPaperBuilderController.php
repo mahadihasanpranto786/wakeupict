@@ -330,17 +330,7 @@ class QuestionPaperBuilderController extends Controller
             }
 
             $calculatedMarks = $paper->recalculateTotals();
-
-            if ($paper->linkedQuiz) {
-                $paper->linkedQuiz->update([
-                    'total_marks'      => $calculatedMarks,
-                    'title'            => $paper->title,
-                    'duration_minutes' => $paper->duration_minutes,
-                    'pass_marks'       => $paper->pass_marks,
-                    'negative_marks'   => $paper->negative_marks,
-                ]);
-                $paper->linkedQuiz->syncQuestionsFromPaper();
-            }
+            $this->syncPaperToLinkedQuiz($paper, true);
 
             DB::commit();
 
@@ -496,10 +486,7 @@ class QuestionPaperBuilderController extends Controller
         $item->freezeSnapshot();
         $paper->recalculateTotals();
 
-        if ($paper->linkedQuiz) {
-            $paper->linkedQuiz->update(['total_marks' => $paper->total_marks]);
-            $paper->linkedQuiz->syncQuestionsFromPaper();
-        }
+        $this->syncPaperToLinkedQuiz($paper, true);
 
         return response()->json([
             'success'         => true,
@@ -540,10 +527,7 @@ class QuestionPaperBuilderController extends Controller
 
         $paper->recalculateTotals();
 
-        if ($paper->linkedQuiz) {
-            $paper->linkedQuiz->update(['total_marks' => $paper->total_marks]);
-            $paper->linkedQuiz->syncQuestionsFromPaper();
-        }
+        $this->syncPaperToLinkedQuiz($paper, true);
 
         return response()->json([
             'success'         => true,
@@ -620,10 +604,7 @@ class QuestionPaperBuilderController extends Controller
 
         $paper->recalculateTotals();
 
-        if ($paper->linkedQuiz) {
-            $paper->linkedQuiz->update(['total_marks' => $paper->total_marks]);
-            $paper->linkedQuiz->syncQuestionsFromPaper();
-        }
+        $this->syncPaperToLinkedQuiz($paper, true);
 
         if (request()->ajax() || request()->wantsJson()) {
             return response()->json([
@@ -769,10 +750,7 @@ class QuestionPaperBuilderController extends Controller
 
             $paper->recalculateTotals();
 
-        if ($paper->linkedQuiz) {
-            $paper->linkedQuiz->update(['total_marks' => $paper->total_marks]);
-            $paper->linkedQuiz->syncQuestionsFromPaper();
-        }
+            $this->syncPaperToLinkedQuiz($paper, true);
 
             DB::commit();
 
@@ -898,7 +876,7 @@ class QuestionPaperBuilderController extends Controller
         DB::beginTransaction();
         try {
             // Find or create linked LmsQuiz
-            $quiz = $paper->linkedQuiz ?: new LmsQuiz();
+            $quiz = $paper->resolveLinkedQuiz() ?: new LmsQuiz();
             $quiz->paper_id              = $paper->id;
             $quiz->course_id             = $paper->course_id;
             $quiz->title                 = $paper->title;
@@ -952,14 +930,60 @@ class QuestionPaperBuilderController extends Controller
         $paper->update([
             'title'            => $request->title,
             'duration_minutes' => (int)$request->duration_minutes,
-            'pass_marks'       => (float)($request->pass_marks ?: 40.0),
+            'pass_marks'       => $request->filled('pass_marks') ? (float)$request->pass_marks : $paper->pass_marks,
             'negative_marks'   => (float)$request->input('negative_marks', 0.0),
             'status'           => $request->status,
             'layout_type'      => $request->input('layout_type', 'standard_board'),
             'instructions'     => $request->instructions,
         ]);
 
+        // Synchronize updated settings to linked LmsQuiz (and Student Portal)
+        $linkedQuiz = $paper->resolveLinkedQuiz();
+        if ($linkedQuiz) {
+            $needsQuestionSync = ($linkedQuiz->questions()->count() !== $paper->items()->count());
+            $this->syncPaperToLinkedQuiz($paper, $needsQuestionSync);
+        }
+
         return redirect()->back()->with('success', 'প্রশ্নপত্রের সেটিংস সফলভাবে হালনাগাদ করা হয়েছে!');
+    }
+
+    /**
+     * Synchronize paper metadata (and optionally questions) to its linked LmsQuiz
+     */
+    protected function syncPaperToLinkedQuiz(LmsQuestionPaper $paper, bool $syncQuestions = false)
+    {
+        $quiz = $paper->resolveLinkedQuiz();
+        if (!$quiz) {
+            return;
+        }
+
+        if ($paper->linked_quiz_id !== $quiz->id) {
+            $paper->update(['linked_quiz_id' => $quiz->id]);
+        }
+
+        $quizData = [
+            'paper_id'         => $paper->id,
+            'course_id'        => $paper->course_id ?: $quiz->course_id,
+            'title'            => $paper->title,
+            'description'      => $paper->instructions,
+            'duration_minutes' => $paper->duration_minutes,
+            'total_marks'      => $paper->total_marks,
+            'pass_marks'       => $paper->pass_marks,
+            'negative_marks'   => $paper->negative_marks,
+            'question_set'     => $paper->paper_set ?: $quiz->question_set,
+        ];
+
+        if ($paper->status === 'published') {
+            $quizData['is_published'] = true;
+        } elseif (in_array($paper->status, ['draft', 'archived'])) {
+            $quizData['is_published'] = false;
+        }
+
+        $quiz->update($quizData);
+
+        if ($syncQuestions) {
+            $quiz->syncQuestionsFromPaper();
+        }
     }
 
     /**

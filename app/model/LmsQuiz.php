@@ -73,6 +73,17 @@ class LmsQuiz extends Model
         return $this->belongsTo(LmsQuestionPaper::class, 'paper_id');
     }
 
+    /**
+     * Resolve the linked LmsQuestionPaper whether linked via paper_id or paper.linked_quiz_id
+     */
+    public function resolveLinkedPaper()
+    {
+        if ($this->paper) {
+            return $this->paper;
+        }
+        return LmsQuestionPaper::where('linked_quiz_id', $this->id)->first();
+    }
+
     public function questions()
     {
         return $this->hasMany(LmsQuestion::class, 'quiz_id')->orderBy('order_index', 'asc');
@@ -135,11 +146,12 @@ class LmsQuiz extends Model
      */
     public function syncQuestionsFromPaper()
     {
-        if (!$this->paper_id || !$this->paper) {
+        $paper = $this->resolveLinkedPaper();
+        if (!$paper) {
             return false;
         }
 
-        $paperItems = $this->paper->items()
+        $paperItems = $paper->items()
             ->with(['masterQuestion.options', 'section'])
             ->orderBy('order_index', 'asc')
             ->get();
@@ -148,32 +160,54 @@ class LmsQuiz extends Model
             return false;
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($paperItems) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($paper, $paperItems) {
             // Remove existing quiz-specific questions to ensure a clean sync
-            foreach ($this->questions as $oldQ) {
+            foreach ($this->questions()->get() as $oldQ) {
                 $oldQ->options()->delete();
                 $oldQ->answers()->delete();
                 $oldQ->delete();
             }
 
             $order = 0;
-            $targetSet = $this->question_set ?: ($this->paper->paper_set ?: 'Set A');
+            $targetSet = $this->question_set ?: ($paper->paper_set ?: 'Set A');
 
             foreach ($paperItems as $item) {
                 $sq = $item->masterQuestion;
-                if (!$sq) continue;
+                $snapshot = $item->snapshot;
+                $qText = $item->getQuestionText();
+
+                // Skip only if both masterQuestion and snapshot text are missing
+                if (!$sq && (!$snapshot || empty($qText) || $qText === 'N/A')) {
+                    continue;
+                }
+
                 $order++;
 
-                $newQ = $sq->replicate();
+                if ($sq) {
+                    $newQ = $sq->replicate();
+                    $newQ->parent_question_id = $sq->id;
+                } else {
+                    $newQ = new LmsQuestion();
+                    $newQ->parent_question_id = $item->question_id;
+                    $newQ->stimulus = $item->getStimulus();
+                    $newQ->explanation = $item->getExplanation();
+                    $newQ->correct_answer_text = $item->getCorrectAnswerText();
+                    $newQ->hints = $item->getHints();
+                    $newQ->category = isset($snapshot['category']) ? $snapshot['category'] : null;
+                    $newQ->chapter = isset($snapshot['chapter']) ? $snapshot['chapter'] : null;
+                    $newQ->topic = isset($snapshot['topic']) ? $snapshot['topic'] : null;
+                    $newQ->difficulty = isset($snapshot['difficulty']) ? $snapshot['difficulty'] : 'medium';
+                    $newQ->source_reference = isset($snapshot['source_reference']) ? $snapshot['source_reference'] : null;
+                }
+
                 $newQ->quiz_id = $this->id;
                 $newQ->course_id = $this->course_id;
-                $newQ->parent_question_id = $sq->id;
                 $newQ->set_code = $targetSet;
                 $newQ->order_index = $order;
-                $newQ->marks = $item->marks ?: ($sq->marks ?: 1.0);
-                $newQ->negative_marks = $item->negative_marks !== null ? $item->negative_marks : ($sq->negative_marks ?: 0.0);
-                $newQ->question_text = $item->getQuestionText() ?: $sq->question_text;
-                $newQ->question_type = $item->getQuestionType() ?: $sq->question_type;
+                $newQ->marks = $item->marks ?: ($sq ? ($sq->marks ?: 1.0) : 1.0);
+                $newQ->negative_marks = $item->negative_marks !== null ? $item->negative_marks : ($sq ? ($sq->negative_marks ?: 0.0) : 0.0);
+                $newQ->question_text = ($qText && $qText !== 'N/A') ? $qText : ($sq ? $sq->question_text : 'N/A');
+                $newQ->question_type = $item->getQuestionType() ?: ($sq ? $sq->question_type : 'mcq_single');
                 $newQ->is_active = true;
                 $newQ->is_archived = false;
                 $newQ->save();
@@ -190,7 +224,7 @@ class LmsQuiz extends Model
                             'order_index' => $optOrder,
                         ]);
                     }
-                } elseif ($sq->options->count() > 0) {
+                } elseif ($sq && $sq->options->count() > 0) {
                     foreach ($sq->options as $opt) {
                         $newOpt = $opt->replicate();
                         $newOpt->question_id = $newQ->id;
@@ -200,9 +234,12 @@ class LmsQuiz extends Model
             }
 
             $this->update([
-                'total_marks' => $this->paper->total_marks ?: $this->questions()->sum('marks')
+                'total_marks' => $paper->total_marks ?: $this->questions()->sum('marks')
             ]);
         });
+
+        $this->unsetRelation('questions');
+        $this->unsetRelation('activeQuestions');
 
         return true;
     }

@@ -323,6 +323,11 @@ class AdminQuizController extends Controller
         $quiz->is_published = !$quiz->is_published;
         $quiz->save();
 
+        $paper = $quiz->resolveLinkedPaper();
+        if ($paper) {
+            $paper->update(['status' => $quiz->is_published ? 'published' : 'draft']);
+        }
+
         $status = $quiz->is_published ? 'PUBLISHED' : 'UNPUBLISHED (Draft)';
         return redirect()->back()->with('success', "Quiz '{$quiz->title}' is now {$status}.");
     }
@@ -370,6 +375,24 @@ class AdminQuizController extends Controller
             'start_time'       => $this->parseDateTimeInput($request->input('start_time')),
             'end_time'         => $this->parseDateTimeInput($request->input('end_time')),
         ]);
+
+        // Synchronize updated quiz settings to linked Question Paper
+        $paper = $quiz->resolveLinkedPaper();
+        if ($paper) {
+            if ($quiz->paper_id !== $paper->id) {
+                $quiz->update(['paper_id' => $paper->id]);
+            }
+            $paper->update([
+                'linked_quiz_id'   => $quiz->id,
+                'course_id'        => $quiz->course_id,
+                'title'            => $quiz->title,
+                'instructions'     => $quiz->description,
+                'duration_minutes' => $quiz->duration_minutes,
+                'pass_marks'       => $quiz->pass_marks,
+                'negative_marks'   => $quiz->negative_marks,
+                'paper_set'        => $quiz->question_set ?: $paper->paper_set,
+            ]);
+        }
 
         return redirect()->back()->with('success', "কুইজ '{$quiz->title}' এর তথ্য সফলভাবে হালনাগাদ করা হয়েছে!");
     }
@@ -699,9 +722,29 @@ class AdminQuizController extends Controller
         $question = LmsQuestion::where('quiz_id', $quiz->id)->findOrFail($questionId);
 
         DB::transaction(function () use ($quiz, $question) {
+            $parentId = $question->parent_question_id ?: $question->id;
+            $orderIndex = $question->order_index;
+
             $question->options()->delete();
             $question->answers()->delete();
             $question->delete();
+
+            // Keep linked Question Paper in sync when a question is deleted from Quiz
+            $paper = $quiz->resolveLinkedPaper();
+            if ($paper) {
+                $paperItem = \App\model\LmsQuestionPaperItem::where('paper_id', $paper->id)
+                    ->where('question_id', $parentId)
+                    ->first();
+                if (!$paperItem && $orderIndex) {
+                    $paperItem = \App\model\LmsQuestionPaperItem::where('paper_id', $paper->id)
+                        ->where('order_index', $orderIndex)
+                        ->first();
+                }
+                if ($paperItem) {
+                    $paperItem->delete();
+                    $paper->recalculateTotals();
+                }
+            }
 
             // Recalculate quiz total marks
             $totalMarks = LmsQuestion::where('quiz_id', $quiz->id)->sum('marks');
@@ -731,9 +774,23 @@ class AdminQuizController extends Controller
         $count = count($ids);
 
         DB::transaction(function () use ($quiz, $ids) {
+            $questionsToDelete = LmsQuestion::where('quiz_id', $quiz->id)->whereIn('id', $ids)->get();
+            $parentIds = $questionsToDelete->map(function ($q) {
+                return $q->parent_question_id ?: $q->id;
+            })->filter()->values()->toArray();
+
             \App\model\LmsQuestionOption::whereIn('question_id', $ids)->delete();
             \App\model\LmsQuizAnswer::whereIn('question_id', $ids)->delete();
             LmsQuestion::where('quiz_id', $quiz->id)->whereIn('id', $ids)->delete();
+
+            // Keep linked Question Paper in sync
+            $paper = $quiz->resolveLinkedPaper();
+            if ($paper && !empty($parentIds)) {
+                \App\model\LmsQuestionPaperItem::where('paper_id', $paper->id)
+                    ->whereIn('question_id', $parentIds)
+                    ->delete();
+                $paper->recalculateTotals();
+            }
 
             // Recalculate marks
             $totalMarks = LmsQuestion::where('quiz_id', $quiz->id)->sum('marks');

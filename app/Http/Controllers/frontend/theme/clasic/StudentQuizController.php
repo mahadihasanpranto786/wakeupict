@@ -91,7 +91,7 @@ class StudentQuizController extends Controller
 
         // Self-heal: ensure any exam linked to a paper has its questions synchronized
         foreach ($exams as $exam) {
-            if ($exam->questions->count() === 0 && $exam->paper_id && $exam->paper && $exam->paper->items()->count() > 0) {
+            if ($exam->paper_id && $exam->paper && $exam->paper->items()->count() > 0 && $exam->questions->count() !== $exam->paper->items()->count()) {
                 $exam->syncQuestionsFromPaper();
                 $exam->load('questions');
             }
@@ -273,8 +273,15 @@ class StudentQuizController extends Controller
             $now = Carbon::now();
             $maxTime = $activeAttempt->started_at->copy()->addMinutes(($quiz ? $quiz->duration_minutes : 30) + 2);
 
-            $existingCount = !empty($activeAttempt->questions_snapshot) ? count($activeAttempt->questions_snapshot) : 0;
-            $matchesTarget = $quiz && $quiz->title === $expectedTitle;
+            $snapshotItems = is_array($activeAttempt->questions_snapshot) ? $activeAttempt->questions_snapshot : [];
+            $existingCount = count($snapshotItems);
+            $matchesCategory = !$category || collect($snapshotItems)->every(function ($item) use ($category) {
+                return isset($item['category']) && $item['category'] === $category;
+            });
+            $matchesChapter = !$chapter || collect($snapshotItems)->every(function ($item) use ($chapter) {
+                return isset($item['chapter']) && $item['chapter'] === $chapter;
+            });
+            $matchesTarget = $quiz && $quiz->title === $expectedTitle && $matchesCategory && $matchesChapter;
             // If time expired OR student starts a newly selected drill with different count/category/chapter:
             if ($now->greaterThan($maxTime) || $existingCount !== $questionCount || !$matchesTarget) {
                 $this->finalizeGrading($activeAttempt);
@@ -391,7 +398,15 @@ class StudentQuizController extends Controller
     public function lobby($id)
     {
         $student = Auth::guard('student')->user();
-        $quiz = LmsQuiz::with(['course', 'questions'])->findOrFail($id);
+        $quiz = LmsQuiz::with(['course', 'questions', 'paper'])->findOrFail($id);
+
+        // Self-heal: ensure question count & marks in lobby always match the linked Question Paper
+        $linkedPaper = $quiz->resolveLinkedPaper();
+        if ($linkedPaper && $linkedPaper->items()->count() > 0 && $quiz->questions->count() !== $linkedPaper->items()->count()) {
+            $quiz->syncQuestionsFromPaper();
+            $quiz->refresh();
+            $quiz->load('questions');
+        }
 
         $attempts = LmsQuizAttempt::where('quiz_id', $quiz->id)
             ->where('student_account_id', $student->id)
@@ -1357,10 +1372,14 @@ class StudentQuizController extends Controller
             $seenAttemptHashes = [];
             foreach ($paperItems as $it) {
                 $q = $it->masterQuestion;
-                if (!$q) continue;
+                $snap = $it->snapshot;
+                $qText = $it->getQuestionText();
+                if (!$q && (!$snap || empty($qText) || $qText === 'N/A')) {
+                    continue;
+                }
 
-                $qText = $it->getQuestionText() ?: $q->question_text;
-                $h = $q->question_hash ?: \App\model\LmsQuestion::hashText($qText);
+                $qText = ($qText && $qText !== 'N/A') ? $qText : ($q ? $q->question_text : 'N/A');
+                $h = ($q && $q->question_hash) ? $q->question_hash : \App\model\LmsQuestion::hashText($qText);
                 if ($h && isset($seenAttemptHashes[$h])) {
                     continue;
                 }
@@ -1368,13 +1387,21 @@ class StudentQuizController extends Controller
                     $seenAttemptHashes[$h] = true;
                 }
 
-                $type = $it->getQuestionType() ?: $q->question_type;
+                $type = $it->getQuestionType() ?: ($q ? $q->question_type : 'mcq_single');
                 $isMcqFormat = in_array($type, ['mcq', 'mcq_single', 'mcq_multi', 'multiple_choice']);
-                if (!$isMcqFormat || !$q->options || $q->options->count() < 2) {
+
+                $rawOptions = ($q && $q->options && $q->options->count() > 0) ? $q->options : collect($it->getQuestionOptions())->map(function ($o) {
+                    return (object)[
+                        'id'          => is_array($o) ? ($o['id'] ?? null) : ($o->id ?? null),
+                        'option_text' => is_array($o) ? ($o['option_text'] ?? '') : ($o->option_text ?? ''),
+                    ];
+                });
+
+                if (!$isMcqFormat || $rawOptions->count() < 2) {
                     continue;
                 }
 
-                $opts = $q->options;
+                $opts = $rawOptions;
                 if ($quiz->shuffle_options) {
                     $opts = $opts->shuffle()->values();
                 }
@@ -1390,7 +1417,7 @@ class StudentQuizController extends Controller
                 }
 
                 $snapshot[] = [
-                    'id'                   => $q->id,
+                    'id'                   => $q ? $q->id : $it->question_id,
                     'paper_item_id'        => $it->id,
                     'section_id'           => $it->section_id,
                     'section_title'        => $it->section ? $it->section->title : null,
@@ -1400,10 +1427,10 @@ class StudentQuizController extends Controller
                     'question_type'        => $type,
                     'marks'                => (float)$it->marks,
                     'negative_marks'       => $it->negative_marks !== null ? (float)$it->negative_marks : null,
-                    'set_code'             => $q->set_code,
-                    'category'             => $q->category,
-                    'chapter'              => $q->chapter,
-                    'topic'                => $q->topic,
+                    'set_code'             => $q ? $q->set_code : ($quiz->question_set ?: 'Set A'),
+                    'category'             => $q ? $q->category : ($snap['category'] ?? null),
+                    'chapter'              => $q ? $q->chapter : ($snap['chapter'] ?? null),
+                    'topic'                => $q ? $q->topic : ($snap['topic'] ?? null),
                     'stimulus'             => $it->getStimulus(),
                     'hints'                => $it->getHints(),
                     'cq_subquestions'      => $it->getCqSubquestions(),
