@@ -1448,10 +1448,34 @@
                 loadMoreBtn.disabled = true;
             }
 
-            fetch('/admin/question-papers/' + paperId + '/library-questions?' + params.toString())
-                .then(function(r) { return r.json(); })
+            fetch('/admin/question-papers/' + paperId + '/library-questions?' + params.toString(), {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'same-origin'
+            })
+                .then(function(r) {
+                    return r.text().then(function(text) {
+                        try {
+                            var parsed = JSON.parse(text);
+                            if (!r.ok && parsed && !parsed.message) {
+                                parsed.message = 'HTTP ' + r.status;
+                            }
+                            return parsed;
+                        } catch (e) {
+                            throw new Error('সার্ভার থেকে সঠিক JSON পাওয়া যায়নি (Status ' + r.status + ')। অনুগ্রহ করে পেজটি রিলোড করে আবার চেষ্টা করুন।');
+                        }
+                    });
+                })
                 .then(function(res) {
                     libIsLoading = false;
+                    if (!res.success) {
+                        if (!isAppend) {
+                            container.innerHTML = '<div class="alert alert-danger text-xs">' + escapeHtml(res.message || 'প্রশ্ন লোড করতে ব্যর্থ হয়েছে।') + '</div>';
+                        }
+                        return;
+                    }
                     if (res.success) {
                         var badge = document.getElementById('libTotalCountBadge');
                         if (badge) badge.innerText = res.total + 'টি প্রশ্ন';

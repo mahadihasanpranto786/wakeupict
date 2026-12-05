@@ -1251,4 +1251,48 @@ class QuestionBookAndPaperBuilderTest extends TestCase
         $paper->delete();
         $cloneSameText->delete();
     }
+
+    /**
+     * Test 17: Library questions AJAX endpoint handles malformed UTF-8 characters without breaking JSON
+     */
+    public function test_library_questions_handles_malformed_utf8_without_json_error()
+    {
+        $paper = LmsQuestionPaper::create([
+            'paper_code'       => 'QP-TEST-UTF8',
+            'title'            => 'UTF8 Library Filter Test',
+            'course_id'        => $this->course->id,
+            'exam_name'        => 'Class Test',
+            'subject_name'     => 'ICT',
+            'subject_code'     => '154',
+            'academic_year'    => '2026',
+            'duration_minutes' => 20,
+            'total_marks'      => 1.0,
+            'pass_marks'       => 1.0,
+            'status'           => 'draft',
+            'paper_set'        => 'Set A',
+        ]);
+
+        // Simulate a question with invalid UTF-8 bytes in chapter/text
+        $badQuestion = LmsQuestion::create([
+            'question_text' => "Database Management question \xB1\x31",
+            'question_type' => 'mcq_single',
+            'category'      => 'Database',
+            'chapter'       => 'Database Management',
+            'marks'         => 1.0,
+            'is_active'     => true,
+            'is_archived'   => false,
+        ]);
+
+        $res = $this->actingAs($this->adminUser)
+            ->getJson(route('admin.question-papers.library-questions', [
+                'id'      => $paper->id,
+                'chapter' => 'Database Management',
+            ]));
+
+        $res->assertStatus(200)
+            ->assertJson(['success' => true]);
+
+        $badQuestion->delete();
+        $paper->delete();
+    }
 }

@@ -352,87 +352,117 @@ class QuestionPaperBuilderController extends Controller
      */
     public function libraryQuestions(Request $request, $id)
     {
-        $paper = LmsQuestionPaper::findOrFail($id);
+        try {
+            $paper = LmsQuestionPaper::findOrFail($id);
 
-        $qQuery = LmsQuestion::with('options')->where('is_archived', false);
+            $qQuery = LmsQuestion::with('options')->where('is_archived', false);
 
-        // Filter: Specific Quiz if selected
-        $quizId = $request->input('quiz_id', $request->input('library_quiz'));
-        if (!empty($quizId)) {
-            if ($quizId === 'bank') {
-                $qQuery->where(function ($q) {
-                    $q->whereNull('quiz_id')->orWhere('quiz_id', 0);
+            // Filter: Specific Quiz if selected
+            $quizId = $request->input('quiz_id', $request->input('library_quiz'));
+            if (!empty($quizId)) {
+                if ($quizId === 'bank') {
+                    $qQuery->where(function ($q) {
+                        $q->whereNull('quiz_id')->orWhere('quiz_id', 0);
+                    });
+                } else {
+                    $qQuery->where('quiz_id', $quizId);
+                }
+            }
+
+            // Filter: Course (Show all courses by default unless explicitly chosen)
+            $selectedCourseId = $request->input('course_id', $request->input('library_course'));
+            if (!empty($selectedCourseId) && $selectedCourseId !== 'all') {
+                $qQuery->where('course_id', $selectedCourseId);
+            }
+
+            if ($request->filled('search')) {
+                $s = trim($request->search);
+                $qQuery->where(function ($q) use ($s) {
+                    $q->where('question_text', 'like', "%{$s}%")
+                      ->orWhere('category', 'like', "%{$s}%")
+                      ->orWhere('chapter', 'like', "%{$s}%");
                 });
-            } else {
-                $qQuery->where('quiz_id', $quizId);
             }
-        }
 
-        // Filter: Course (Show all courses by default unless explicitly chosen)
-        $selectedCourseId = $request->input('course_id', $request->input('library_course'));
-        if (!empty($selectedCourseId) && $selectedCourseId !== 'all') {
-            $qQuery->where('course_id', $selectedCourseId);
-        }
+            if ($request->filled('category')) {
+                $qQuery->where('category', $request->category);
+            }
 
-        if ($request->filled('search')) {
-            $s = trim($request->search);
-            $qQuery->where(function ($q) use ($s) {
-                $q->where('question_text', 'like', "%{$s}%")
-                  ->orWhere('category', 'like', "%{$s}%")
-                  ->orWhere('chapter', 'like', "%{$s}%");
+            if ($request->filled('chapter')) {
+                $qQuery->where('chapter', $request->chapter);
+            }
+
+            $typeParam = $request->input('type') ?: $request->input('question_type');
+            if (!empty($typeParam)) {
+                if ($typeParam === 'mcq') {
+                    $qQuery->whereIn('question_type', ['mcq_single', 'mcq_multi', 'mcq']);
+                } elseif ($typeParam === 'descriptive') {
+                    $qQuery->whereIn('question_type', ['descriptive', 'translation']);
+                } else {
+                    $qQuery->where('question_type', $typeParam);
+                }
+            }
+
+            if ($request->filled('difficulty')) {
+                $qQuery->where('difficulty', $request->difficulty);
+            }
+
+            $page = max(1, (int)$request->input('page', 1));
+            $perPage = 30;
+            $total = (clone $qQuery)->count();
+            $questions = $qQuery->latest('id')->skip(($page - 1) * $perPage)->take($perPage)->get();
+
+            $mapped = $questions->map(function ($q) {
+                return [
+                    'id'            => $q->id,
+                    'question_text' => $this->sanitizeUtf8($q->question_text),
+                    'question_type' => $this->sanitizeUtf8($q->getTypeLabel()),
+                    'marks'         => (float)$q->marks,
+                    'marks_bn'      => LmsQuiz::toBengaliNumber($q->marks),
+                    'difficulty'    => $this->sanitizeUtf8($q->difficulty),
+                    'category'      => $this->sanitizeUtf8($q->category ?: 'General'),
+                    'chapter'       => $this->sanitizeUtf8($q->chapter),
+                    'stimulus'      => $this->sanitizeUtf8($q->stimulus),
+                    'options_count' => $q->options->count(),
+                ];
             });
-        }
 
-        if ($request->filled('category')) {
-            $qQuery->where('category', $request->category);
-        }
+            $jsonFlags = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
 
-        if ($request->filled('chapter')) {
-            $qQuery->where('chapter', $request->chapter);
+            return response()->json([
+                'success'   => true,
+                'total'     => $total,
+                'page'      => $page,
+                'has_more'  => ($page * $perPage) < $total,
+                'questions' => $mapped,
+            ], 200, [], $jsonFlags);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'প্রশ্ন লোড করতে সমস্যা হয়েছে: ' . $this->sanitizeUtf8($e->getMessage()),
+            ], 500);
         }
+    }
 
-        $typeParam = $request->input('type') ?: $request->input('question_type');
-        if (!empty($typeParam)) {
-            if ($typeParam === 'mcq') {
-                $qQuery->whereIn('question_type', ['mcq_single', 'mcq_multi', 'mcq']);
-            } elseif ($typeParam === 'descriptive') {
-                $qQuery->whereIn('question_type', ['descriptive', 'translation']);
-            } else {
-                $qQuery->where('question_type', $typeParam);
+    /**
+     * Sanitize string to valid UTF-8 so JSON encoding never fails on malformed bytes.
+     */
+    protected function sanitizeUtf8($value)
+    {
+        if ($value === null || $value === '') {
+            return $value;
+        }
+        $str = (string)$value;
+        if (function_exists('mb_convert_encoding')) {
+            $str = mb_convert_encoding($str, 'UTF-8', 'UTF-8');
+        }
+        if (function_exists('iconv')) {
+            $clean = @iconv('UTF-8', 'UTF-8//IGNORE', $str);
+            if ($clean !== false) {
+                $str = $clean;
             }
         }
-
-        if ($request->filled('difficulty')) {
-            $qQuery->where('difficulty', $request->difficulty);
-        }
-
-        $page = max(1, (int)$request->input('page', 1));
-        $perPage = 30;
-        $total = (clone $qQuery)->count();
-        $questions = $qQuery->latest('id')->skip(($page - 1) * $perPage)->take($perPage)->get();
-
-        $mapped = $questions->map(function ($q) {
-            return [
-                'id'            => $q->id,
-                'question_text' => $q->question_text,
-                'question_type' => $q->getTypeLabel(),
-                'marks'         => (float)$q->marks,
-                'marks_bn'      => LmsQuiz::toBengaliNumber($q->marks),
-                'difficulty'    => $q->difficulty,
-                'category'      => $q->category ?: 'General',
-                'chapter'       => $q->chapter,
-                'stimulus'      => $q->stimulus,
-                'options_count' => $q->options->count(),
-            ];
-        });
-
-        return response()->json([
-            'success'   => true,
-            'total'     => $total,
-            'page'      => $page,
-            'has_more'  => ($page * $perPage) < $total,
-            'questions' => $mapped,
-        ]);
+        return $str;
     }
 
     /**
