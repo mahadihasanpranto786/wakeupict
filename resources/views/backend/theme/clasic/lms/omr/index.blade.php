@@ -25,13 +25,20 @@
 
     /* Print Optimization */
     @media print {
-        body, .main-sidebar, .main-header, .content-header, .control-panel-card, .main-footer, .no-print {
+        .main-sidebar, .main-header, .content-header, .control-panel-card, .main-footer, .no-print {
             display: none !important;
+        }
+        body, .wrapper {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
         }
         .content-wrapper, .content {
             padding: 0 !important;
             margin: 0 !important;
+            margin-left: 0 !important;
             background: #ffffff !important;
+            min-height: auto !important;
         }
         .omr-canvas-wrapper {
             padding: 0 !important;
@@ -43,8 +50,10 @@
             max-width: 100% !important;
             width: 100% !important;
             margin: 0 auto !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
         }
-        .omr-sheet-box {
+        .omr-sheet-box, .bteb-answer-script-box {
             box-shadow: none !important;
             border: 2px solid #c2185b !important;
             -webkit-print-color-adjust: exact !important;
@@ -56,7 +65,7 @@
         }
         @page {
             size: {{ $pageSize ?? 'a4' }} portrait;
-            margin: 8mm 6mm;
+            margin: 6mm 6mm;
         }
     }
 </style>
@@ -342,17 +351,13 @@
                 </div>
 
                 <div class="form-group mb-3">
-                    <label class="text-xs font-weight-bold text-dark mb-1">
-                        কপির সংখ্যা (Number of Sheets: 1 – 50)
+                    <label for="batch-sheet-count" class="text-xs font-weight-bold text-dark mb-1">
+                        কপির সংখ্যা (Number of Sheets: 1 – 200)
                     </label>
-                    <select name="count" class="form-control form-control-sm font-weight-bold">
-                        <option value="1">১টি শিট</option>
-                        <option value="5" selected>৫টি শিট (ধারাবাহিক লিথু কোড)</option>
-                        <option value="10">১০টি শিট</option>
-                        <option value="20">২০টি শিট</option>
-                        <option value="30">৩০টি শিট</option>
-                        <option value="50">৫০টি শিট</option>
-                    </select>
+                    <input type="number" name="count" id="batch-sheet-count" value="5" min="1" max="200" step="1" required
+                        placeholder="কতটি শিট প্রিন্ট করবেন লিখুন (যেমন: 5)"
+                        class="form-control form-control-sm font-weight-bold text-center">
+                    <small class="form-text text-muted">১ থেকে ২০০ এর মধ্যে যেকোনো সংখ্যা লিখুন (ধারাবাহিক লিথু কোড সহ প্রিন্ট হবে)।</small>
                 </div>
 
                 <div class="modal-footer px-0 pb-0">

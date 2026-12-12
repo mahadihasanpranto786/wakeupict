@@ -105,6 +105,8 @@
     /* Column Header Cells */
     .bteb-omr-page .omr-header-cell {
         height: 52px !important;
+        min-height: 52px !important;
+        flex-shrink: 0 !important;
         display: flex !important;
         flex-direction: column !important;
         justify-content: center !important;
@@ -115,6 +117,25 @@
         padding: 2px !important;
         overflow: hidden !important;
         width: 100% !important;
+    }
+
+    .bteb-omr-page .omr-header-cell.omr-header-sub {
+        height: 34px !important;
+        min-height: 34px !important;
+    }
+
+    .bteb-omr-page .omr-span-banner {
+        height: 18px !important;
+        min-height: 18px !important;
+        line-height: 18px !important;
+        flex-shrink: 0 !important;
+        background-color: #fce4ec !important;
+        border-bottom: 1.2px solid #c2185b !important;
+        color: #c2185b !important;
+        font-size: 9px !important;
+        font-weight: 900 !important;
+        text-align: center !important;
+        white-space: nowrap !important;
     }
 
     .bteb-omr-page .omr-header-cell .hdr-main {
@@ -145,6 +166,8 @@
     /* Digit Box Cell inside each Sub-Column */
     .bteb-omr-page .digit-box-cell {
         height: 26px !important;
+        min-height: 26px !important;
+        flex-shrink: 0 !important;
         width: 100% !important;
         display: flex !important;
         align-items: center !important;
@@ -221,6 +244,227 @@
         height: 12px !important;
         background-color: #000000 !important;
         border-radius: 1px !important;
+    }
+
+    /* =========================================================================
+       SECTION 2: BTEB MAIN ANSWER SCRIPT TOP SECTION (মূল উত্তরপত্র)
+       ========================================================================= */
+    .bteb-omr-page .bteb-answer-script-box {
+        position: relative;
+        background-color: #ffffff !important;
+        border: 2px solid #c2185b !important;
+        width: 100% !important;
+        padding: 14px 18px 28px 18px !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        border-radius: 4px;
+        margin: 22px auto 0 auto !important;
+        color: #0f172a !important;
+    }
+
+    .bteb-omr-page .ans-meta-row {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        color: #1e293b !important;
+        margin-bottom: 4px !important;
+    }
+
+    .bteb-omr-page .ans-header-block {
+        position: relative;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin-bottom: 12px !important;
+        min-height: 70px;
+    }
+
+    .bteb-omr-page .ans-board-seal {
+        position: absolute;
+        left: 16px;
+        top: 0;
+        width: 64px;
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .bteb-omr-page .ans-board-seal img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+    }
+
+    .bteb-omr-page .ans-header-text {
+        text-align: center !important;
+        padding: 0 74px;
+    }
+
+    .bteb-omr-page .ans-board-title {
+        font-size: 1.32rem !important;
+        font-weight: 900 !important;
+        color: #881337 !important;
+        line-height: 1.25 !important;
+        margin: 0 !important;
+    }
+
+    .bteb-omr-page .ans-course-subtitle {
+        font-size: 0.92rem !important;
+        font-weight: 800 !important;
+        color: #0f172a !important;
+        line-height: 1.3 !important;
+        margin: 2px 0 0 0 !important;
+    }
+
+    .bteb-omr-page .ans-script-label {
+        font-size: 0.9rem !important;
+        font-weight: 800 !important;
+        color: #0f172a !important;
+        line-height: 1.25 !important;
+        margin: 1px 0 0 0 !important;
+    }
+
+    .bteb-omr-page .ans-prohibit-note {
+        font-size: 0.82rem !important;
+        font-weight: 700 !important;
+        color: #1e293b !important;
+        line-height: 1.3 !important;
+        margin: 2px 0 0 0 !important;
+    }
+
+    .bteb-omr-page .ans-form-row {
+        display: flex !important;
+        align-items: flex-end !important;
+        gap: 12px !important;
+        margin-bottom: 10px !important;
+        width: 100% !important;
+    }
+
+    .bteb-omr-page .ans-field-group {
+        display: flex !important;
+        align-items: flex-end !important;
+        gap: 6px !important;
+    }
+
+    .bteb-omr-page .ans-field-label {
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        color: #0f172a !important;
+        white-space: nowrap !important;
+        line-height: 1.2 !important;
+    }
+
+    .bteb-omr-page .ans-dotted-line {
+        flex: 1 !important;
+        border-bottom: 1.5px dotted #334155 !important;
+        height: 18px !important;
+        min-width: 40px;
+    }
+
+    .bteb-omr-page .ans-input-box {
+        height: 26px !important;
+        border: 1.3px solid #c2185b !important;
+        background-color: #ffffff !important;
+        border-radius: 1px !important;
+        flex-shrink: 0 !important;
+    }
+
+    .bteb-omr-page .ans-footer-instructions {
+        text-align: center !important;
+        margin-top: 8px !important;
+        margin-bottom: 6px !important;
+    }
+
+    .bteb-omr-page .ans-divider-line {
+        width: 100% !important;
+        border-bottom: 1.5px solid #c2185b !important;
+        margin: 6px 0 10px 0 !important;
+    }
+
+    /* Single-Page Print Fit for Both Sections */
+    @media print {
+        .bteb-omr-page {
+            max-width: 100% !important;
+            width: 100% !important;
+            margin: 0 auto !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+        .bteb-omr-page .guide-advice-banner {
+            margin-bottom: 4px !important;
+        }
+        .bteb-omr-page .guide-advice-banner .advice-title {
+            font-size: 1.05rem !important;
+            margin-bottom: 2px !important;
+        }
+        .bteb-omr-page .guide-advice-banner .advice-subtitle {
+            font-size: 0.78rem !important;
+            margin-bottom: 4px !important;
+        }
+        .bteb-omr-page .guide-advice-banner .litho-display-number {
+            font-size: 1.15rem !important;
+        }
+        .bteb-omr-page .omr-sheet-box {
+            padding: 8px 10px !important;
+            box-shadow: none !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+        .bteb-omr-page .digit-box-cell {
+            height: 24px !important;
+            min-height: 24px !important;
+        }
+        .bteb-omr-page .bubble-cell {
+            height: 16.5px !important;
+        }
+        .bteb-omr-page .guide-bottom-banner {
+            margin: 4px 0 !important;
+        }
+        .bteb-omr-page .guide-bottom-banner p {
+            font-size: 0.92rem !important;
+            margin: 2px 0 !important;
+        }
+        .bteb-omr-page .bteb-answer-script-box {
+            margin-top: 32px !important;
+            padding: 14px 18px 72px 18px !important;
+            box-shadow: none !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+        .bteb-omr-page.omr-mode-guide .bteb-answer-script-box {
+            margin-top: 14px !important;
+            padding: 10px 16px 26px 16px !important;
+        }
+        .bteb-omr-page .ans-header-block {
+            margin-bottom: 10px !important;
+            min-height: 64px;
+        }
+        .bteb-omr-page .ans-board-seal {
+            width: 58px !important;
+            height: 58px !important;
+        }
+        .bteb-omr-page .ans-board-title {
+            font-size: 1.24rem !important;
+        }
+        .bteb-omr-page .ans-form-row {
+            margin-bottom: 13px !important;
+        }
+        .bteb-omr-page.omr-mode-guide .ans-form-row {
+            margin-bottom: 9px !important;
+        }
+        .bteb-omr-page .ans-input-box {
+            height: 27px !important;
+        }
+        .bteb-omr-page .ans-footer-instructions {
+            margin-top: 12px !important;
+            margin-bottom: 8px !important;
+        }
+        .bteb-omr-page .ans-divider-line {
+            margin: 8px 0 14px 0 !important;
+        }
     }
 </style>
 
@@ -321,21 +565,23 @@
                         <span style="font-size: 7.5px; font-weight: 800; color: #000; line-height: 1.1; margin-top: 1px; white-space: nowrap;">পর্ব/বর্ষ</span>
                     </div>
                     <!-- Single Column: Digit Box sits directly on top of bubbles -->
-                    <div class="omr-sub-col" style="width: 100%;">
-                        <div class="digit-box-cell">
-                            <span class="digit-box">{{ $isBlank ? '' : $semesters[$activeSemKey] }}</span>
-                        </div>
-                        <div style="width: 100%; padding: 2px 0;">
-                            @foreach($semesters as $sKey => $sLabel)
-                                @php 
-                                    $semFilled = ($isStudent && (string)$sKey === (string)$activeSemKey); 
-                                @endphp
-                                <div class="bubble-cell">
-                                    <span class="bubble-circle {{ $semFilled ? 'bubble-filled' : '' }}" title="{{ $sLabel }}">
-                                        {{ $sLabel }}
-                                    </span>
-                                </div>
-                            @endforeach
+                    <div style="display: flex; width: 100%; flex: 1;">
+                        <div class="omr-sub-col" style="width: 100%;">
+                            <div class="digit-box-cell">
+                                <span class="digit-box">{{ $isBlank ? '' : $semesters[$activeSemKey] }}</span>
+                            </div>
+                            <div style="width: 100%; padding: 2px 0;">
+                                @foreach($semesters as $sKey => $sLabel)
+                                    @php 
+                                        $semFilled = ($isStudent && (string)$sKey === (string)$activeSemKey); 
+                                    @endphp
+                                    <div class="bubble-cell">
+                                        <span class="bubble-circle {{ $semFilled ? 'bubble-filled' : '' }}" title="{{ $sLabel }}">
+                                            {{ $sLabel }}
+                                        </span>
+                                    </div>
+                                @endforeach
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -395,7 +641,7 @@
                 <!-- 4 & 5. Combined Group: Roll Number (6 cols) & Registration Number (11 cols) (Width: 47%) -->
                 <div style="width: 47%; border-right: 1px solid #c2185b; flex-shrink: 0; display: flex; flex-direction: column;">
                     <!-- Top Spanning Banner -->
-                    <div style="height: 18px; line-height: 18px; background-color: #fce4ec; border-bottom: 1.2px solid #c2185b; color: #c2185b; font-size: 9px; font-weight: 900; text-align: center; white-space: nowrap;">
+                    <div class="omr-span-banner">
                         অবশ্যই বল-পয়েন্ট কলম দিয়ে পূরণ করতে হবে
                     </div>
                     
@@ -403,7 +649,7 @@
                         
                         <!-- 4. Column: রোল নম্বর (6 digits, Width: 35.294%) -->
                         <div style="width: 35.294%; border-right: 1.2px solid #c2185b; display: flex; flex-direction: column;">
-                            <div class="omr-header-cell" style="height: 34px !important;">
+                            <div class="omr-header-cell omr-header-sub">
                                 <span style="color: #c2185b; font-weight: 800; font-size: 9.5px; white-space: nowrap;">রোল নম্বর</span>
                             </div>
                             <div style="display: flex; width: 100%; flex: 1;">
@@ -432,7 +678,7 @@
 
                         <!-- 5. Column: রেজিস্ট্রেশন নম্বর (11 digits, Width: 64.706%) -->
                         <div style="width: 64.706%; display: flex; flex-direction: column;">
-                            <div class="omr-header-cell" style="height: 34px !important; padding: 0 4px !important;">
+                            <div class="omr-header-cell omr-header-sub" style="padding: 0 4px !important;">
                                 <span style="color: #c2185b; font-weight: 800; font-size: 9.5px; white-space: nowrap;">রেজিস্ট্রেশন নম্বর</span>
                                 <span style="font-size: 7px; color: #334155; font-weight: 700; white-space: nowrap;">(শ্রেণি ৮ উত্তীর্ণের হলে বামে ২টি '০০' বসাতে হবে)</span>
                             </div>
@@ -568,6 +814,89 @@
         <p style="color: #c2185b !important; font-family: 'Noto Sans Bengali', system-ui, sans-serif; font-weight: 900; font-size: 1.2rem; margin-top: 10px;">
             রেজিস্ট্রেশন নম্বর নিজেরটা লিখবেন। (ডানদিক থেকে লিখবেন)
         </p>
+    </div>
+
+    <!-- =========================================================================
+         6. BTEB MAIN ANSWER SCRIPT TOP SECTION (মূল উত্তরপত্র — Blank Form Fields)
+         ========================================================================= -->
+    <div class="bteb-answer-script-box">
+        <!-- Top Form Code & Page Number -->
+        <div class="ans-meta-row">
+            <span>বাকাশিবো-প/৪১</span>
+            <span>পৃষ্ঠা নং-০১</span>
+        </div>
+
+        <!-- Board Emblem & Title Header -->
+        <div class="ans-header-block">
+            <div class="ans-board-seal">
+                <img src="{{ asset('frontend/image/bteb-logo.jpg') }}" alt="বাংলাদেশ কারিগরি শিক্ষা বোর্ড">
+            </div>
+
+            <div class="ans-header-text">
+                <h2 class="ans-board-title">বাংলাদেশ কারিগরি শিক্ষা বোর্ড, ঢাকা</h2>
+                <p class="ans-course-subtitle">জাতীয় দক্ষতামান বেসিক শিক্ষাক্রম (৩৬০ ঘণ্টা মেয়াদী)</p>
+                <p class="ans-script-label">মূল উত্তরপত্র</p>
+                <p class="ans-prohibit-note">এই উত্তরপত্রের লিখা শেষ না হওয়া পর্যন্ত অতিরিক্ত উত্তরপত্র দেওয়া সম্পূর্ণ নিষিদ্ধ</p>
+            </div>
+        </div>
+
+        <!-- Row 1: পরীক্ষার নাম & পরীক্ষার সন (Blank Inputs) -->
+        <div class="ans-form-row">
+            <div class="ans-field-group" style="flex: 1.9;">
+                <span class="ans-field-label">পরীক্ষার নাম</span>
+                <div class="ans-dotted-line"></div>
+            </div>
+            <div class="ans-field-group" style="flex: 1;">
+                <span class="ans-field-label">পরীক্ষার সন</span>
+                <div class="ans-dotted-line"></div>
+            </div>
+        </div>
+
+        <!-- Row 2: বিষয় (Blank Input) -->
+        <div class="ans-form-row">
+            <div class="ans-field-group" style="width: 100%;">
+                <span class="ans-field-label">বিষয়</span>
+                <div class="ans-dotted-line"></div>
+            </div>
+        </div>
+
+        <!-- Row 3: বিষয় কোড & শিক্ষাক্রম কোড (Blank Boxes) -->
+        <div class="ans-form-row" style="align-items: center !important; justify-content: space-between !important;">
+            <div class="ans-field-group" style="align-items: center !important; gap: 10px !important;">
+                <span class="ans-field-label">বিষয় কোড:</span>
+                <div class="ans-input-box" style="width: 145px;"></div>
+            </div>
+            <div class="ans-field-group" style="align-items: center !important; gap: 10px !important; margin-right: 14%;">
+                <span class="ans-field-label">শিক্ষাক্রম কোড:</span>
+                <div class="ans-input-box" style="width: 90px;"></div>
+            </div>
+        </div>
+
+        <!-- Row 4: পরীক্ষার তারিখ (Blank Box & Dotted Line) -->
+        <div class="ans-form-row" style="align-items: flex-end !important; gap: 6px !important; margin-bottom: 12px !important;">
+            <span class="ans-field-label">পরীক্ষার তারিখ</span>
+            <div style="width: 65px; border-bottom: 1.5px dotted #334155; height: 18px; flex-shrink: 0;"></div>
+            <div class="ans-input-box" style="width: 160px;"></div>
+            <div class="ans-dotted-line"></div>
+        </div>
+
+        <!-- Instructions & Answer Start Area -->
+        <div class="ans-footer-instructions">
+            <p style="font-size: 12px; font-weight: 700; color: #0f172a; margin: 0; line-height: 1.35;">
+                (পরীক্ষার্থীদের জন্য নির্দেশাবলি শেষ পৃষ্ঠায় দ্রষ্টব্য)
+            </p>
+            <p style="font-size: 11px; font-weight: 700; color: #1e293b; margin: 2px 0 0 0; line-height: 1.35;">
+                এখান হইতে অবশ্যই প্রশ্নের উত্তর শুরু করিতে হইবে।
+            </p>
+        </div>
+
+        <div class="ans-divider-line"></div>
+
+        <!-- Blank Question Number Answer Prompt -->
+        <div style="display: flex; align-items: flex-end; gap: 6px; padding-bottom: 2px;">
+            <div style="width: 105px; border-bottom: 1.5px dotted #334155; height: 16px;"></div>
+            <span class="ans-field-label">নং প্রশ্নের উত্তর</span>
+        </div>
     </div>
 
 </div>

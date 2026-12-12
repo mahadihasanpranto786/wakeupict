@@ -92,6 +92,22 @@ class BtebOmrAndLithoCodeTest extends TestCase
         $response->assertSee('omr-header-cell');
         $response->assertSee('সাইজ:');
         $response->assertSee('ব্ল্যাঙ্ক প্র্যাকটিস');
+        $response->assertSee('bteb-answer-script-box');
+        $response->assertSee('বাকাশিবো-প/৪১');
+        $response->assertSee('পৃষ্ঠা নং-০১');
+        $response->assertSee('বাংলাদেশ কারিগরি শিক্ষা বোর্ড, ঢাকা');
+        $response->assertSee('জাতীয় দক্ষতামান বেসিক শিক্ষাক্রম (৩৬০ ঘণ্টা মেয়াদী)');
+        $response->assertSee('মূল উত্তরপত্র');
+        $response->assertSee('পরীক্ষার নাম');
+        $response->assertSee('পরীক্ষার সন');
+        $response->assertSee('বিষয় কোড:');
+        $response->assertSee('শিক্ষাক্রম কোড:');
+        $response->assertSee('পরীক্ষার তারিখ');
+        $response->assertSee('নং প্রশ্নের উত্তর');
+        $response->assertSee('frontend/image/bteb-logo.jpg');
+        $response->assertSee('type="number" name="count"', false);
+        $response->assertDontSee('কম্পিউটার অফিস অ্যাপ্লিকেশন');
+        $response->assertDontSee('০০/০০/২০২*');
     }
 
     /**
@@ -113,6 +129,9 @@ class BtebOmrAndLithoCodeTest extends TestCase
         $responseA4->assertSee('2078873063');
         $responseA4->assertSee('এইটা সবার ফোনে সেভ করে রাখবেন');
         $responseA4->assertSee('size-a4');
+        $responseA4->assertSee('bteb-answer-script-box');
+        $responseA4->assertSee('মূল উত্তরপত্র');
+        $responseA4->assertDontSee('কম্পিউটার অফিস অ্যাপ্লিকেশন');
 
         // Legal Print
         $responseLegal = $this->actingAs($this->adminUser)

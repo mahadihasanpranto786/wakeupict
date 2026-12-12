@@ -85,7 +85,7 @@ class StudentOmrController extends Controller
     public function print(Request $request)
     {
         $startLitho = $request->query('start_litho', $request->query('litho_code', OmrService::generateLithoCode()));
-        $count = max(1, min(50, (int)$request->query('count', 1)));
+        $count = max(1, min(200, (int)$request->query('count', 1)));
         $mode = $request->query('mode', 'guide'); // 'guide', 'blank', 'student'
 
         $curriculumCode = $request->query('curriculum_code', '30');

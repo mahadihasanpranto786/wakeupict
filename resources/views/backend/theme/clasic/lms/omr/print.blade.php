@@ -98,10 +98,12 @@
                 padding: 0 !important;
                 box-shadow: none !important;
                 border-radius: 0 !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
             @page {
                 size: {{ $selectedSize }} portrait;
-                margin: 8mm 6mm;
+                margin: 6mm 6mm;
             }
         }
     </style>
@@ -153,7 +155,7 @@
                 styleEl.id = 'dynamic-print-rule';
                 document.head.appendChild(styleEl);
             }
-            styleEl.innerHTML = '@media print { @page { size: ' + size + ' portrait !important; margin: 8mm 6mm !important; } }';
+            styleEl.innerHTML = '@media print { @page { size: ' + size + ' portrait !important; margin: 6mm 6mm !important; } }';
         }
     </script>
 
